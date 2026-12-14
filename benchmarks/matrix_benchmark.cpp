@@ -1,11 +1,34 @@
 #include "matrix/matrix_multiplier.h"
 
+#include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <vector>
+
+namespace
+{
+	template <typename Operation>
+	long long MedianMicroseconds(Operation&& operation, std::size_t repetitions)
+	{
+		std::vector<long long> samples;
+		samples.reserve(repetitions);
+		operation();
+		for (std::size_t i = 0; i < repetitions; ++i)
+		{
+			const auto start = std::chrono::steady_clock::now();
+			operation();
+			const auto end = std::chrono::steady_clock::now();
+			samples.push_back(std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+		}
+		std::sort(samples.begin(), samples.end());
+		return samples[samples.size() / 2];
+	}
+}
 
 int main()
 {
 	constexpr std::size_t size = 100;
+	constexpr std::size_t repetitions = 25;
 	matrix::Matrix a(size, std::vector<double>(size));
 	matrix::Matrix b(size, std::vector<double>(size));
 	for (std::size_t i = 0; i < size; ++i)
@@ -17,17 +40,17 @@ int main()
 		}
 	}
 
-	const auto startScalar = std::chrono::steady_clock::now();
-	const auto scalarResult = matrix::HighPerformanceMultiplier::MultiplyScalar(a, b);
-	const auto endScalar = std::chrono::steady_clock::now();
-	const auto startAuto = std::chrono::steady_clock::now();
-	const auto autoResult = matrix::HighPerformanceMultiplier::Multiply(a, b);
-	const auto endAuto = std::chrono::steady_clock::now();
+	matrix::Matrix scalarResult;
+	matrix::Matrix automaticResult;
+	const auto scalarTime = MedianMicroseconds([&] {
+		scalarResult = matrix::HighPerformanceMultiplier::MultiplyScalar(a, b);
+	}, repetitions);
+	const auto automaticTime = MedianMicroseconds([&] {
+		automaticResult = matrix::HighPerformanceMultiplier::Multiply(a, b);
+	}, repetitions);
 
-	const auto scalarTime = std::chrono::duration_cast<std::chrono::microseconds>(endScalar - startScalar).count();
-	const auto autoTime = std::chrono::duration_cast<std::chrono::microseconds>(endAuto - startAuto).count();
-	std::cout << "Scalar (100x100): " << scalarTime << " us\n";
-	std::cout << "Auto (100x100): " << autoTime << " us\n";
-	std::cout << "Result check: " << (scalarResult == autoResult ? "identical" : "different") << '\n';
-	return scalarResult == autoResult ? 0 : 1;
+	std::cout << "Scalar median (100x100, " << repetitions << " repetitions): " << scalarTime << " us\n";
+	std::cout << "Auto median (100x100, " << repetitions << " repetitions): " << automaticTime << " us\n";
+	std::cout << "Result check: " << (scalarResult == automaticResult ? "identical" : "different") << '\n';
+	return scalarResult == automaticResult ? 0 : 1;
 }

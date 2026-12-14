@@ -11,21 +11,22 @@ namespace
 	{
 		std::size_t rows;
 		std::size_t columns;
-		if (!(input >> rows >> columns) || rows == 0 || columns == 0)
+		if (!(input >> rows >> columns) || rows == 0 || columns == 0 ||
+			rows > matrix::kMaxDimension || columns > matrix::kMaxDimension)
 		{
-			throw std::invalid_argument("Invalid matrix header: expected positive rows and columns");
+			throw std::invalid_argument("Invalid matrix header: dimensions must be between 1 and 100");
 		}
 
 		matrix::Matrix result(rows, std::vector<double>(columns));
 		for (std::size_t i = 0; i < rows; ++i)
 		{
 			for (std::size_t j = 0; j < columns; ++j)
+			{
+				if (!(input >> result[i][j]))
 				{
-					if (!(input >> result[i][j]))
-					{
-						throw std::invalid_argument("Invalid or missing matrix element");
-					}
+					throw std::invalid_argument("Invalid or missing matrix element");
 				}
+			}
 		}
 		return result;
 	}
@@ -65,6 +66,13 @@ int main(int argc, char* argv[])
 	try
 	{
 		const std::string operation = argv[1];
+		const bool isScale = operation == "scale";
+		if (argc != (isScale ? 5 : 4))
+		{
+			throw std::invalid_argument(isScale ? "scale operation requires exactly one scalar argument" :
+				"This operation does not accept additional arguments");
+		}
+
 		std::ifstream input(argv[2]);
 		if (!input)
 		{
@@ -92,49 +100,62 @@ int main(int argc, char* argv[])
 		}
 		else if (operation == "scale")
 		{
-			if (argc != 5)
+			std::size_t parsedCharacters = 0;
+			const double scalar = std::stod(argv[4], &parsedCharacters);
+			if (parsedCharacters != std::string(argv[4]).size())
 			{
-				throw std::invalid_argument("scale operation requires a scalar argument");
+				throw std::invalid_argument("Scalar must be a single numeric value");
 			}
-			result = matrix::HighPerformanceMultiplier::MultiplyByScalar(a, std::stod(argv[4]));
+			result = matrix::HighPerformanceMultiplier::MultiplyByScalar(a, scalar);
 		}
 		else if (operation == "transpose")
 		{
 			result = matrix::HighPerformanceMultiplier::Transpose(a);
 		}
-		else if (operation == "trace")
+		else if (operation == "trace" || operation == "determinant")
 		{
-			std::cout << matrix::HighPerformanceMultiplier::Trace(a) << '\n';
-			result = matrix::Matrix(1, std::vector<double>(1, matrix::HighPerformanceMultiplier::Trace(a)));
-		}
-		else if (operation == "determinant")
-		{
-			const double determinant = matrix::HighPerformanceMultiplier::Determinant(a);
-			std::cout << determinant << '\n';
-			result = matrix::Matrix(1, std::vector<double>(1, determinant));
+			input >> std::ws;
+			if (input.peek() != std::char_traits<char>::eof())
+			{
+				throw std::invalid_argument("Unexpected data after the matrix");
+			}
+			const double scalarResult = operation == "trace"
+				? matrix::HighPerformanceMultiplier::Trace(a)
+				: matrix::HighPerformanceMultiplier::Determinant(a);
+			std::cout << scalarResult << '\n';
+			std::ofstream output(argv[3]);
+			if (!output)
+			{
+				throw std::runtime_error("Cannot open output file");
+			}
+			output << scalarResult << '\n';
+			if (!output)
+			{
+				throw std::runtime_error("Failed to write output file");
+			}
+			return 0;
 		}
 		else
 		{
 			throw std::invalid_argument("Unknown operation: " + operation);
 		}
 
-		if (operation != "trace" && operation != "determinant")
+		input >> std::ws;
+		if (input.peek() != std::char_traits<char>::eof())
 		{
-			WriteMatrix(result, std::cout);
+			throw std::invalid_argument("Unexpected data after the expected matrices");
 		}
 
+		WriteMatrix(result, std::cout);
 		std::ofstream output(argv[3]);
 		if (!output)
 		{
 			throw std::runtime_error("Cannot open output file");
 		}
-		if (operation == "trace" || operation == "determinant")
+		WriteMatrix(result, output);
+		if (!output)
 		{
-			WriteMatrix(result, output);
-		}
-		else
-		{
-			WriteMatrix(result, output);
+			throw std::runtime_error("Failed to write output file");
 		}
 		return 0;
 	}

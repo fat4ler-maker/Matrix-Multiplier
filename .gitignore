@@ -9,7 +9,7 @@ Debug/
 Release/
 x64/
 x86/
-build/
+build*/
 out/
 obj/
 node_modules/
@@ -34,3 +34,6 @@ compile_commands.json
 # Temporary files
 *.tmp
 *.log
+
+# Local dependencies
+node_modules/
