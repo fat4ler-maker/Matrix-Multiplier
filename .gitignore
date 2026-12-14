@@ -1,0 +1,36 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.VC.db
+
+# Build output
+Debug/
+Release/
+x64/
+x86/
+build/
+out/
+obj/
+node_modules/
+
+# Compiled files
+*.obj
+*.o
+*.pdb
+*.ilk
+*.dll
+*.lib
+*.exe
+*.exp
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+
+# Temporary files
+*.tmp
+*.log
